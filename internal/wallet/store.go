@@ -76,7 +76,7 @@ func (s *Store) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, erro
 // Entries return the page of account's entries, newest first. Pass 0 as before
 // the for the first page, then the id of the last entry you received
 func (s *Store) Entries(ctx context.Context, id uuid.UUID, before int64, limit int32) ([]Entry, error) {
-	if before < 0 {
+	if before <= 0 {
 		before = math.MaxInt64
 	}
 	entries, err := s.q.ListEntriesByAccount(ctx, walletdb.ListEntriesByAccountParams{
