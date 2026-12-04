@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/aboronilov/go-payments/internal/platform/apperr"
 	"github.com/aboronilov/go-payments/internal/wallet/walletdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,7 +26,7 @@ const (
 	Credit = walletdb.EntryDirectionCredit
 )
 
-var ErrAccountNotFound = errors.New("wallet: account not found")
+var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
 
 // store is the wallet's data access layer (repo) - implements queries and transactions
 type Store struct {
