@@ -27,7 +27,7 @@ func (e *Env) get(key string) (string, bool) {
 	return v, v != ""
 }
 
-func (e *Env) invalid(key, problem string) {
+func (e *Env) Invalid(key, problem string) {
 	e.problems = append(e.problems, key+": "+problem)
 }
 
@@ -50,7 +50,7 @@ func (e *Env) String(key, def string) string {
 func (e *Env) Required(key string) string {
 	v, ok := e.get(key)
 	if !ok {
-		e.invalid(key, "required, but not set")
+		e.Invalid(key, "required, but not set")
 	}
 
 	return v
@@ -59,7 +59,7 @@ func (e *Env) Required(key string) string {
 func (e *Env) OneOf(key, def string, allowed ...string) string {
 	v := e.String(key, def)
 	if !slices.Contains(allowed, v) {
-		e.invalid(key, fmt.Sprintf("%q is not one of %s", v, strings.Join(allowed, ", ")))
+		e.Invalid(key, fmt.Sprintf("%q is not one of %s", v, strings.Join(allowed, ", ")))
 	}
 
 	return v
@@ -73,7 +73,7 @@ func Parse[T any](e *Env, key string, def T, parse func(string) (T, error)) T {
 
 	x, err := parse(v)
 	if err != nil {
-		e.invalid(key, fmt.Sprintf("invalid value %q", v))
+		e.Invalid(key, fmt.Sprintf("invalid value %q", v))
 		return def
 	}
 
