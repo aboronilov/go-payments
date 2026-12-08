@@ -10,6 +10,7 @@ import (
 	"github.com/aboronilov/go-payments/internal/wallet/walletdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -19,14 +20,19 @@ type (
 	Entry          = walletdb.Entry
 	NewAccount     = walletdb.CreateAccountParams
 	Direction      = walletdb.EntryDirection
+	Kind           = walletdb.AccountKind
 )
 
 const (
 	Debit  = walletdb.EntryDirectionDebit
 	Credit = walletdb.EntryDirectionCredit
+
+	KindWallet = walletdb.AccountKindWallet
+	KindSystem = walletdb.AccountKindSystem
 )
 
 var ErrAccountNotFound = fmt.Errorf("account %w", apperr.ErrNotFound)
+var ErrAccountExists = fmt.Errorf("%w :account already exists", apperr.ErrConflict)
 
 // store is the wallet's data access layer (repo) - implements queries and transactions
 type Store struct {
@@ -45,9 +51,27 @@ func NewStore(pool *pgxpool.Pool) *Store {
 // CreateAccount opens a new account. Pwner id is nil for system accounts
 func (s *Store) CreateAccount(ctx context.Context, a NewAccount) (Account, error) {
 	acc, err := s.q.CreateAccount(ctx, a)
+	if isUniqueViolation(err) {
+		return Account{}, ErrAccountExists
+	}
 	if err != nil {
 		return Account{}, fmt.Errorf("create account: %w", err)
 	}
+	return acc, nil
+}
+
+func (s *Store) SystemAccount(ctx context.Context, name, currency string) (Account, error) {
+	acc, err := s.q.GetSystemAccount(ctx, walletdb.GetSystemAccountParams{
+		Currency: currency,
+		Name:     name,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Account{}, ErrAccountNotFound
+	}
+	if err != nil {
+		return Account{}, fmt.Errorf("get system account %s %s %w", name, currency, err)
+	}
+
 	return acc, nil
 }
 
@@ -89,4 +113,11 @@ func (s *Store) Entries(ctx context.Context, id uuid.UUID, before int64, limit i
 		return nil, fmt.Errorf("get entries %s: %w", id, err)
 	}
 	return entries, nil
+}
+
+// reports if error in postgres rejects a duplicate
+func isUniqueViolation(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+
+	return ok && pgErr.Code == "23505"
 }

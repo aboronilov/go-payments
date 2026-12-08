@@ -31,10 +31,13 @@ func newStore(t *testing.T) *wallet.Store {
 // newAccount creates a fresh USD account, every test works with its own data
 func newAccount(t *testing.T, s *wallet.Store, name string, side wallet.Direction) uuid.UUID {
 	t.Helper()
+	owner := uuid.New()
 	acc, err := s.CreateAccount(t.Context(), wallet.NewAccount{
 		Name:          name,
 		Currency:      "USD",
 		NormalBalance: side,
+		Kind:          wallet.KindWallet,
+		OwnerID:       &owner,
 	})
 	if err != nil {
 		t.Fatalf("create account %s, %v", name, err)
