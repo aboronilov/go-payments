@@ -15,6 +15,7 @@ import (
 	"github.com/aboronilov/go-payments/internal/platform/httpx"
 	"github.com/aboronilov/go-payments/internal/platform/logging"
 	"github.com/aboronilov/go-payments/internal/platform/postgres"
+	"github.com/aboronilov/go-payments/internal/wallet"
 )
 
 var version = "dev"
@@ -56,6 +57,11 @@ func main() {
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	// The Wallet API
+	svc := wallet.NewService(wallet.NewStore(pool))
+	wallet.NewHandler(svc).Register(mux)
+
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
