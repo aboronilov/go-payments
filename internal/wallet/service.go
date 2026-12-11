@@ -16,8 +16,9 @@ import (
 // we hold at our bank, one account per currency.
 const SettlementAccount = "settlement"
 
-// MaxAmount caps a single deposit, in minor units: a million dollars, or a
-// million euros. It catches typos, and keeps sums far from overflowing.
+// MaxAmount caps a single deposit or transfer, in minor units: a million
+// dollars, or a million euros. It catches typos, and keeps sums far from
+// overflowing.
 const MaxAmount = 100_000_000
 
 // ErrWalletNotFound is returned when there's no wallet with the given ID.
@@ -106,12 +107,7 @@ func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, er
 // at our bank, and a credit to the wallet, which now owes it to the customer.
 func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money) (Transaction, error) {
 	var v apperr.ValidationError
-	switch {
-	case amount.Amount <= 0:
-		v.Add("amount", "must be a positive number of minor units, like 1050 for 10.50")
-	case amount.Amount > MaxAmount:
-		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
-	}
+	checkAmount(&v, amount.Amount)
 
 	w, err := s.Wallet(ctx, walletID)
 	if err != nil {
@@ -139,6 +135,15 @@ func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money)
 			{AccountID: w.ID, Direction: Credit, Amount: amount.Amount, Currency: w.Currency},
 		},
 	})
+}
+
+func checkAmount(v *apperr.ValidationError, amount int64) {
+	switch {
+	case amount <= 0:
+		v.Add("amount", "must be a positive number of minor units, like 1050 or 10.50")
+	case amount > MaxAmount:
+		v.Add("amount", fmt.Sprintf("must be atmost %d", MaxAmount))
+	}
 }
 
 // Page sizes for listing entries.

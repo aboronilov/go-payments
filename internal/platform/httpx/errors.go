@@ -24,6 +24,7 @@ type errorDetail struct {
 func classify(err error) (int, string) {
 	var reqErr *requestError
 	var valErr *apperr.ValidationError
+	var ruleErr *apperr.RuleError
 
 	switch {
 	case errors.As(err, &reqErr):
@@ -32,6 +33,8 @@ func classify(err error) (int, string) {
 		return http.StatusUnprocessableEntity, "invalid_input"
 	case errors.Is(err, apperr.ErrNotFound):
 		return http.StatusNotFound, "not_found"
+	case errors.As(err, &ruleErr):
+		return http.StatusUnprocessableEntity, ruleErr.Code
 	case errors.Is(err, apperr.ErrConflict):
 		return http.StatusConflict, "conflict"
 	default:
