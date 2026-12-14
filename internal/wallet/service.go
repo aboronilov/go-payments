@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/aboronilov/go-payments/internal/platform/apperr"
 	"github.com/google/uuid"
@@ -144,6 +145,72 @@ func checkAmount(v *apperr.ValidationError, amount int64) {
 	case amount > MaxAmount:
 		v.Add("amount", fmt.Sprintf("must be atmost %d", MaxAmount))
 	}
+}
+
+type Transfer struct {
+	TransactionID uuid.UUID
+	From, To      uuid.UUID
+	Amount        Money
+	CreatedAt     time.Time
+}
+
+func (s *Service) Transfer(ctx context.Context, fromID, toID string, amount Money) (Transfer, error) {
+	var v apperr.ValidationError
+	checkAmount(&v, amount.Amount)
+
+	from, err := s.walletField(ctx, &v, "from", fromID)
+	if err != nil {
+		return Transfer{}, err
+	}
+
+	to, err := s.walletField(ctx, &v, "to", toID)
+	if err != nil {
+		return Transfer{}, err
+	}
+
+	if from.ID != uuid.Nil && to.ID != uuid.Nil {
+		switch {
+		case from.ID == to.ID:
+			v.Add("to", "must be a different wallet")
+		case from.Currency != to.Currency:
+			v.Add("to", "must be a "+from.Currency+" wallet, like from")
+		case amount.Currency != from.Currency:
+			v.Add("currency", "must match the wallets currency "+from.Currency)
+		}
+	}
+
+	if err := v.Err(); err != nil {
+		return Transfer{}, err
+	}
+
+	tx, err := s.store.Transfer(ctx, from.ID, to.ID, amount.Amount, amount.Currency)
+	if err != nil {
+		return Transfer{}, err
+	}
+
+	return Transfer{
+		TransactionID: tx.ID,
+		From:          from.ID,
+		To:            to.ID,
+		Amount:        amount,
+		CreatedAt:     tx.CreatedAt.Time,
+	}, nil
+}
+
+func (s *Service) walletField(ctx context.Context, v *apperr.ValidationError, field, id string) (Account, error) {
+	wid, err := uuid.Parse(id)
+	if err != nil {
+		v.Add(field, "must be a wallet ID")
+		return Account{}, nil
+	}
+
+	w, err := s.Wallet(ctx, wid)
+	if errors.Is(err, ErrWalletNotFound) {
+		v.Add(field, "no such wallet")
+		return Account{}, nil
+	}
+
+	return w, err
 }
 
 // Page sizes for listing entries.

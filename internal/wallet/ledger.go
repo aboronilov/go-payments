@@ -31,19 +31,19 @@ type Transaction struct {
 func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
+		return fmt.Errorf("begin: %w", err)
 	}
+	// Rollback is a no-op once the transaction has committed, so deferring it
+	// covers every early return, and even a panic, in one line.
 	defer tx.Rollback(ctx)
 
 	if err := fn(s.q.WithTx(tx)); err != nil {
 		return err
 	}
-	// deferred constraints on db level take place here
-
+	// Deferred constraints, like our balance check, run here, at commit.
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
+		return fmt.Errorf("commit: %w", err)
 	}
-
 	return nil
 }
 
