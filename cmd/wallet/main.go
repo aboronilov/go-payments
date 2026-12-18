@@ -13,6 +13,7 @@ import (
 
 	"github.com/aboronilov/go-payments/internal/platform/config"
 	"github.com/aboronilov/go-payments/internal/platform/httpx"
+	"github.com/aboronilov/go-payments/internal/platform/idempotency"
 	"github.com/aboronilov/go-payments/internal/platform/logging"
 	"github.com/aboronilov/go-payments/internal/platform/postgres"
 	"github.com/aboronilov/go-payments/internal/wallet"
@@ -60,7 +61,8 @@ func main() {
 
 	// The Wallet API
 	svc := wallet.NewService(wallet.NewStore(pool))
-	wallet.NewHandler(svc).Register(mux)
+	keys := idempotency.NewStore(pool)
+	wallet.NewHandler(svc, keys)
 
 	mux.HandleFunc("/", httpx.NotFound)
 
@@ -78,6 +80,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// clean expreid idempotency keys
+	go keys.Cleanup(ctx, time.Hour)
 
 	go func() {
 		logger.Info("wallet service listening", "addr", srv.Addr)
